@@ -25,4 +25,9 @@ public class UserService
     {
         return await _userCollection.Find(x => x.email == email).FirstOrDefaultAsync();
     }
+
+    public async Task<User?> GetUserByID(string id)
+    {
+        return await _userCollection.Find(x => x._id == id).FirstOrDefaultAsync();
+    }
 }

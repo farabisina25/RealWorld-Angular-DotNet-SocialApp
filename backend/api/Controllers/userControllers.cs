@@ -47,7 +47,9 @@ public class UserController: Controller
         {
             return BadRequest(new {message = "User Already Exists"});
         }
+        
         await _UserService.CreateAsync(user);
+        
         //Create Token
         var claims = new List<Claim> {
             new Claim(JwtRegisteredClaimNames.Sub, user._id ?? throw new InvalidOperationException()),
@@ -119,6 +121,27 @@ public class UserController: Controller
             return Ok(new {result = user, token = new JwtSecurityTokenHandler().WriteToken(token)});
         }
 
+    }
+
+    [HttpPost]
+    [Route("getUser/{id}")]
+    public async Task<IActionResult> GetUserById([FromRoute] string id)
+    {
+        try
+        {
+            var user = new User{};
+
+            user = await _UserService.GetUserByID(id);
+
+            if(user is null){return NotFound(new {message = "User with given ID is not found!."});}
+
+            //TODO retunr also the user posts
+            return Ok( new {user = user, posts = Array.Empty<object>()});
+        }
+        catch
+        {
+            return BadRequest(new { message = "Something went Wrong!." });
+        }
     }
 }
 
