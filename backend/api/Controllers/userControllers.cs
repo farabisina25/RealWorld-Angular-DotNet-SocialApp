@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
 
 using backend.Services;
 using backend.Models;
@@ -39,9 +42,33 @@ public class UserController: Controller
         user.email = body.email;
         user.password = user.EncryptPasswordBase64(body.password);
 
-        //TODO check if the email already existed
+        var checkuser = await _UserService.GetUserByEmail(body.email);
+        if(checkuser is not null)
+        {
+            return BadRequest(new {message = "User Already Exists"});
+        }
         await _UserService.CreateAsync(user);
-        //TODO Create Token
+        //Create Token
+        var claims = new List<Claim> {
+            new Claim(JwtRegisteredClaimNames.Sub, user._id ?? throw new InvalidOperationException()),
+            new Claim(ClaimTypes.Name, user.name ?? throw new InvalidOperationException()),
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new Claim(ClaimTypes.NameIdentifier, user._id.ToString())
+        };
+
+        var tokenSecret = _configuration.GetValue<string>("JwtSecret:Secret");
+
+        var Key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(tokenSecret ?? throw new IndexOutOfRangeException()));
+        var creds = new SigningCredentials(Key, SecurityAlgorithms.HmacSha256);
+        var expires = DateTime.Now.AddHours(1);
+
+        var token = new JwtSecurityToken(
+            issuer: "https://localhost:5000",
+            audience: "https://localhost:5000",
+            claims: claims,
+            expires: expires,
+            signingCredentials: creds
+        );
 
         return Ok(new {result = user});
     }
@@ -67,9 +94,29 @@ public class UserController: Controller
         }
         else
         {
-            //Succes
-            //TODO Create Token
-            return Ok(new {result = user});
+            //Create Token
+            var claims = new List<Claim> {
+                new Claim(JwtRegisteredClaimNames.Sub, user._id ?? throw new InvalidOperationException()),
+                new Claim(ClaimTypes.Name, user.name ?? throw new InvalidOperationException()),
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                new Claim(ClaimTypes.NameIdentifier, user._id.ToString())
+            };
+
+            var tokenSecret = _configuration.GetValue<string>("JwtSecret:Secret");
+
+            var Key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(tokenSecret ?? throw new IndexOutOfRangeException()));
+            var creds = new SigningCredentials(Key, SecurityAlgorithms.HmacSha256);
+            var expires = DateTime.Now.AddHours(1);
+
+            var token = new JwtSecurityToken(
+                issuer: "https://localhost:5000",
+                audience: "https://localhost:5000",
+                claims: claims,
+                expires: expires,
+                signingCredentials: creds
+            );
+
+            return Ok(new {result = user, token = new JwtSecurityTokenHandler().WriteToken(token)});
         }
 
     }
