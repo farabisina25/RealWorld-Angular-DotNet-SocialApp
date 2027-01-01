@@ -30,4 +30,9 @@ public class UserService
     {
         return await _userCollection.Find(x => x._id == id).FirstOrDefaultAsync();
     }
+
+    public async Task<User?> UpdateUser(string id, User newuser)
+    {
+        return await _userCollection.FindOneAndReplaceAsync(x => x._id == id, newuser);
+    }
 }

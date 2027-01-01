@@ -8,6 +8,7 @@ using System.Text;
 using backend.Services;
 using backend.Models;
 using backend.interfaces;
+using Microsoft.AspNetCore.Authorization;
 
 namespace backend.Controllers;
 
@@ -29,7 +30,6 @@ public class UserController: Controller
 
     [HttpPost]
     [Route("signup")]
-
     public async Task<IActionResult> CreateAccount([FromBody] CreateUserInterface body)
     {
         var user = new User{};
@@ -77,7 +77,6 @@ public class UserController: Controller
 
     [HttpPost]
     [Route("signin")]
-
     public async Task<IActionResult> LogInUser([FromBody] LoginInterface body)
     {
         if(body.email == null || body.password == null)
@@ -141,6 +140,113 @@ public class UserController: Controller
         catch
         {
             return BadRequest(new { message = "Something went Wrong!." });
+        }
+    }
+
+    [HttpPatch]
+    [Route("Update/{id}"), Authorize]
+    public async Task<IActionResult> UpdateUser([FromRoute] string id, [FromBody] UpdateUserInterface body)
+    {
+        //Check Auth
+        var userIDToken = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if(userIDToken?.ToString() != id)
+        {
+            return Unauthorized(new {message = "You are not authorized to update this account."});
+        }
+
+        //Body Validation
+        if(body.name == null || body.imageUrl == null || body.bio == null)
+        {
+            return BadRequest(new {message = "problem with provided body data."});
+        }
+
+        var user = new User();
+        user = await _UserService.GetUserByID(id);
+        if(user is null)
+        {
+            return NotFound(new {message = "User with given id is not found!."});
+        }
+
+        user.name =body.name;
+        user.imageUrl =body.imageUrl;
+        user.bio =body.bio;
+
+        //Update User
+        var upUser = await _UserService.UpdateUser(id, user);
+        if(upUser is null)
+        {
+            return NotFound(new {message = "Cannot Update the User!."});
+        }
+
+        return Ok(new {user = user});
+    }
+
+    [HttpPatch]
+    [Route("{id}/following"), Authorize]
+    public async Task<IActionResult> Following([FromRoute] string id)
+    {
+        if(id == null)
+        {
+            return BadRequest(new {message = "problem with provided id data"});
+        }
+        try
+        {
+            var user2 = await _UserService.GetUserByID(id);
+            if(user2 is null || user2._id is null) return NotFound ( new {Message = "User Not Found!.", Success = false});
+
+            var userIDToken = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if(userIDToken == null)
+            {
+                return BadRequest(new {message = "problem with provided id data of token."});
+            }
+
+            var user1 = await _UserService.GetUserByID(userIDToken.ToString());
+
+            if(user1 is null || user1._id is null) return NotFound(new {Message = "user Not Found", Success = false});
+
+            if(user1.following == null)
+            {
+                user1.following = new List<string>{};
+            }
+
+            if(user2.followers == null)
+            {
+                user2.followers = new List<string>{};
+            }
+
+            var fo = user1.following;
+            var fo2 = user2.followers;
+
+            if (fo.Contains(id))
+            {
+                fo.Remove(id);
+                user1.following = fo;
+                fo2.Remove(user1._id);
+                user2.followers = fo2;
+            }
+            else
+            {
+                fo.Add(id);
+                user1.following = fo;
+                fo2.Add(user1._id);
+                user2.followers = fo2;
+                //TODO Notify user2
+            }
+
+            await _UserService.UpdateUser(user1._id.ToString(), user1);
+            await _UserService.UpdateUser(user2._id.ToString(), user2);
+
+            return Ok(new
+            {
+                user1 = user1,
+                user2 = user2,
+                Success = true,
+                Message = "Successfully."
+            });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new {Message = ex.Message, Success = false});
         }
     }
 }
