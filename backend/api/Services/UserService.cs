@@ -35,4 +35,11 @@ public class UserService
     {
         return await _userCollection.FindOneAndReplaceAsync(x => x._id == id, newuser);
     }
+
+    public async Task DeleteAsync(string id)
+    {
+        FilterDefinition<User> filter = Builders<User>.Filter.Eq("_id", id);
+        await _userCollection.DeleteOneAsync(filter);
+        return;
+    }
 }

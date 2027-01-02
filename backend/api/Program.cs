@@ -10,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<MongoDBSettings>(builder.Configuration.GetSection("MongoDB"));
 builder.Services.AddSingleton<UserService>();
+builder.Services.AddSingleton<PostService>();
 builder.Services.AddCors();
 
 var jwtsecret = builder.Configuration.GetSection("JwtSecret")["Secret"] ??

@@ -1,0 +1,14 @@
+namespace backend.interfaces;
+
+public class CreateOrUpdatePostInterface
+{
+    public string? title {get; set;}
+    public string? message {get; set;}
+    public string? creator {get; set;}
+    public string? selectedFile {get; set;}
+}
+
+public class CommentBodyInterface
+{
+    public string? Value {get; set;}
+}

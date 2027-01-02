@@ -249,6 +249,85 @@ public class UserController: Controller
             return BadRequest(new {Message = ex.Message, Success = false});
         }
     }
+
+    [HttpGet]
+    [Route("getSug")]
+    public async Task<IActionResult> GetSugUsers([FromQuery] string id)
+    {
+        try
+        {
+            if(id == "undefined") return BadRequest(new {message = "Id is undefined!.", Success = false});
+
+            var mainUser = await _UserService.GetUserByID(id);
+            if(mainUser is null) return BadRequest(new {message = "User not found!.", Success = false});
+
+            var FollowingList = mainUser.following;
+            if(FollowingList is null) return BadRequest(new {message = "Not Following List For User!.", Success = false});
+
+            var FoloUsersList = new List<User>();
+            foreach(var Uid in FollowingList)
+            {
+                var getuserFollowing = await _UserService.GetUserByID(Uid);
+                if(getuserFollowing != null)
+                {
+                    FoloUsersList.Add(getuserFollowing);
+                }
+            }
+
+            var usersidefrosug = new List<string>();
+            var FinalUsers = new List<User>{};
+            foreach(var us in FoloUsersList)
+            {
+                if(us.followers != null && mainUser._id != null)
+                {
+                    foreach(var ids in us.followers)
+                    {
+                        if(usersidefrosug.Contains(ids) | ids == mainUser._id.ToString()) continue;
+                        var gus = await _UserService.GetUserByID(ids);
+                        if(gus != null) FinalUsers.Add(gus);
+                        usersidefrosug.Add(ids);
+                    }
+                }
+                //following
+                if(us.following != null && mainUser._id != null)
+                {
+                    foreach(var ids in us.following)
+                    {
+                        if(usersidefrosug.Contains(ids) | ids == mainUser._id.ToString()) continue;
+                        var gus = await _UserService.GetUserByID(ids);
+                        if(gus != null) FinalUsers.Add(gus);
+                        usersidefrosug.Add(ids);
+                    }
+                }
+            }
+            //return the result
+                return Ok(new
+                {
+                   Users = FinalUsers,
+                   Success = true,
+                   Message = "Successfully"
+                });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new {Message = ex.Message, Success = false});
+        }
+    }
+
+    [HttpDelete]
+    [Route("delete/{id}"), Authorize]
+    public async Task<IActionResult> Delete([FromRoute] string id)
+    {
+        var userIDToken = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if(userIDToken?.ToString() != id)
+        {
+            return Unauthorized(new {message = "You are not authorised to delete this user"});
+        }
+
+        await _UserService.DeleteAsync(id);
+        return Ok();
+    }
 }
 
 
